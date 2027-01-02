@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>죽은 환자의 처방전</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="죽은 환자의 처방전">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b0c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<style>
+.pwa{position:fixed;inset:0;z-index:2147483000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));box-sizing:border-box;text-align:center;background:#070b0c;color:#dfe7e1;font:500 17px/1.65 'Noto Serif KR',serif;word-break:keep-all}
+.pwa img{width:88px;border-radius:20px}.pwa b{font-size:22px;font-weight:700}.pwa ol{margin:0;padding-left:1.4em;text-align:left}.pwa u{text-decoration:none;font-weight:700;color:#9fe3c0}
+.pwa button{border:1px solid #5d7772;border-radius:8px;padding:12px 22px;font:inherit;font-size:16px;color:#dfe7e1;background:#1b2c29}
+@media (max-height:420px){.pwa{gap:8px;padding-top:10px;padding-bottom:10px;font-size:15px}.pwa img{width:48px;border-radius:11px}.pwa b{font-size:19px}.pwa button{padding:8px 18px}}
+#stuck.on,#install.on{display:flex}#install.on{z-index:2147483001}
+</style>
+<script>
+// 인터넷이 끊겨 파일을 못 받으면 불러오는 화면에서 멈춘다 → 한 번은 저절로, 그다음은 버튼으로 다시 연다
+window.npStuck = () => {
+  if (window.np) return; let n = 1; try { n = +sessionStorage.getItem('np-retry') || 0; sessionStorage.setItem('np-retry', n + 1); } catch (e) {}
+  if (n < 1) return setTimeout(() => location.reload(), 1500); document.getElementById('stuck').classList.add('on');
+};
+setTimeout(() => npStuck(), 40000);
+</script>
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#070b0c;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#game{width:100%;height:100%}
+canvas{display:block}
+#loading{position:absolute;z-index:1;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#070b0c;color:#c9d3cd;font:500 17px/1.6 'Noto Serif KR',serif;transition:opacity .5s}
+</style>
+</head>
+<body>
+<div id="stuck" class="pwa"><b>게임을 불러오지 못했어요</b><div>인터넷 연결을 확인하고 다시 눌러 주세요.</div><button type="button" onclick="location.reload()">다시 불러오기</button></div>
+<div id="install" class="pwa"><img src="icon-180.png" alt=""><b>홈 화면에 추가하고 시작해요</b><div id="how"></div><button type="button">설치하지 않고 그냥 할게요</button></div>
+<script>
+(() => {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, box = document.getElementById('install');
+  // 홈 화면 앱과 사파리는 기록을 따로 저장한다 → 시작하기 전에 먼저 설치하게 한다
+  if (ios && !app) {
+    const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+    document.getElementById('how').innerHTML = inApp
+      ? '지금은 다른 앱 안에서 열렸어요.<br>메뉴에서 <u>Safari로 열기</u>를 누른 뒤 다시 와 주세요.'
+      : '<ol><li>사파리의 <u>공유</u> 버튼을 눌러요. 안 보이면 ⋯ 버튼 안에 있어요</li><li><u>홈 화면에 추가</u>를 눌러요</li><li>홈 화면에 생긴 처방전 아이콘으로 열어요</li></ol>';
+    box.classList.add('on'); box.querySelector('button').onclick = () => box.classList.remove('on');
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  // 게임이 먼저 열리게, 폰에 저장하기는 타이틀이 나온 뒤(늦어도 20초)에 시작한다
+  const t0 = Date.now(), wait = async () => { while (Date.now() - t0 < 20000 && !window.np?.game.scene.isActive('Title')) await new Promise(r => setTimeout(r, 500)); };
+  if ('serviceWorker' in navigator) wait().then(async () => {
+    try { if (window.np) sessionStorage.removeItem('np-retry'); } catch (e) {}
+    try { const r = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); } catch (e) {}
+  });
+})();
+</script>
+<div id="game"><div id="loading">불을 켜는 중…</div></div>
+<script src="vendor/phaser.min.js"></script>
+<script type="module" src="src/main.js" onerror="npStuck()"></script>
+</body>
+</html>
